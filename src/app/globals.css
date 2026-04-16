@@ -1,26 +1,33 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-neko-bg: #1A1C1A;
+  --color-neko-card: #7A9E6E;
+  --color-neko-accent: #A8C49A;
+  --color-neko-light: #EAF0E8;
+  --color-neko-muted: #B8C8B0;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+body {
+  background: var(--color-neko-bg);
+  color: var(--color-neko-light);
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes bounce-cat {
+  0%, 100% { transform: translateY(0) scale(1); }
+  20% { transform: translateY(-24px) scale(1.2); }
+  40% { transform: translateY(0) scale(0.95); }
+  60% { transform: translateY(-12px) scale(1.1); }
+  80% { transform: translateY(0) scale(0.98); }
 }
