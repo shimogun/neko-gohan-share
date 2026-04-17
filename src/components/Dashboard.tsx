@@ -7,7 +7,11 @@ import RoomTab from '@/components/RoomTab';
 import AddRoomModal from '@/components/AddRoomModal';
 import type { Household, Room, StoredHousehold } from '@/types';
 
-export default function Dashboard() {
+interface DashboardProps {
+  onListChanged?: () => void;
+}
+
+export default function Dashboard({ onListChanged }: DashboardProps) {
   const [household, setHousehold] = useState<StoredHousehold | null>(null);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -57,6 +61,7 @@ export default function Dashboard() {
     setHousehold(stored);
     setRooms([firstRoom]);
     setActiveIndex(0);
+    onListChanged?.();
   };
 
   const handleHouseholdJoined = async (joinedHousehold: Household) => {
@@ -67,6 +72,7 @@ export default function Dashboard() {
     };
     addHousehold(stored);
     await loadForHousehold(stored);
+    onListChanged?.();
   };
 
   const handleRoomAdded = (room: Room) => {
