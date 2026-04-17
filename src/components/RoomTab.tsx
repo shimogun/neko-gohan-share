@@ -8,6 +8,7 @@ import NameInputModal from '@/components/NameInputModal';
 import FeedingButton from '@/components/FeedingButton';
 import FeedingHistory from '@/components/FeedingHistory';
 import ReminderSetting from '@/components/ReminderSetting';
+import PushEnableBanner from '@/components/PushEnableBanner';
 import type { Room, FeedingLog, FeedingLogWithMember, StoredHousehold } from '@/types';
 
 interface RoomTabProps {
@@ -214,6 +215,8 @@ export default function RoomTab({ household, room }: RoomTabProps) {
           {memberName} としてログイン中
         </p>
       )}
+
+      {memberId && <PushEnableBanner memberId={memberId} />}
 
       <div className="flex items-center justify-center gap-2 text-xs">
         <span className="text-neko-muted">招待コード:</span>

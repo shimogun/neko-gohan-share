@@ -3,11 +3,15 @@ self.addEventListener('push', (event) => {
 
   try {
     const data = event.data.json();
-    const title = data.title || 'ごはん報告';
+    const title = data.title || 'お世話報告';
     const options = {
-      body: data.body || '',
+      body: data.body || '新しい報告があります',
       icon: '/icon_cat_ogp.png',
-      badge: '/icon_cat_ogp.png',
+      badge: '/icon-192.svg',
+      tag: data.tag || 'neko-gohan',
+      renotify: true,
+      requireInteraction: false,
+      data: { url: data.url || '/' },
     };
 
     event.waitUntil(self.registration.showNotification(title, options));
@@ -18,15 +22,17 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
-        if (client.url.includes('/room/') && 'focus' in client) {
+        if ('focus' in client) {
+          client.navigate(targetUrl).catch(() => {});
           return client.focus();
         }
       }
-      return clients.openWindow('/');
+      return clients.openWindow(targetUrl);
     })
   );
 });
