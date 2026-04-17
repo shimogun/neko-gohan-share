@@ -180,6 +180,16 @@ export default function RoomTab({ household, room }: RoomTabProps) {
 
   const handleFed = (log: FeedingLog) => {
     setLastFedByMe(log);
+    // 楽観更新: Realtime の遅延に関わらず自分の画面に即時反映
+    const optimistic: FeedingLogWithMember = {
+      ...log,
+      members: { display_name: memberName ?? '' },
+    };
+    setFeedingLogs((prev) => {
+      if (prev.some((l) => l.id === optimistic.id)) return prev;
+      return [optimistic, ...prev].slice(0, HISTORY_DISPLAY_COUNT);
+    });
+    setElapsedText(formatElapsedTime(log.fed_at));
   };
 
   if (loading) {
