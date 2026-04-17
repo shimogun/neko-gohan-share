@@ -87,7 +87,7 @@ export default function FeedingButton({ roomId, memberId, catName, lastFedByMe, 
         {isSubmitting ? '記録中...' : getButtonLabel(catName)}
       </button>
       {showCooldownWarning && (
-        <p className="text-amber-400 text-sm text-center">
+        <p className="text-red-400 text-sm text-center">
           まだ5分経っていません。連続報告はもう少し待ってください。
         </p>
       )}
