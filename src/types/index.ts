@@ -45,3 +45,9 @@ export interface StoredHousehold {
   room_code: string; // 招待コード
   member_id: string; // 名前入力前は空文字
 }
+
+// localStorage に保存する複数 household の管理構造
+export interface StoredHouseholdList {
+  active_household_id: string;
+  households: StoredHousehold[];
+}
