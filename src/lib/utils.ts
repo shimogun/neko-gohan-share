@@ -106,7 +106,7 @@ export function saveDisplayName(name: string): void {
 }
 
 export function formatElapsedTime(fedAt: string): string {
-  const diff = Date.now() - new Date(fedAt).getTime();
+  const diff = Math.max(0, Date.now() - new Date(fedAt).getTime());
   const hours = Math.floor(diff / (1000 * 60 * 60));
   const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
 
