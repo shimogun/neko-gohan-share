@@ -97,10 +97,10 @@ Deno.serve(async (req) => {
       return new Response('reporter not found', { status: 404 });
     }
 
-    // ルームの猫の名前を取得
+    // 項目の名前 + 所属 household を取得
     const { data: room, error: roomError } = await supabase
       .from('rooms')
-      .select('cat_name')
+      .select('cat_name, household_id')
       .eq('id', record.room_id)
       .single();
 
@@ -109,11 +109,11 @@ Deno.serve(async (req) => {
       return new Response('room not found', { status: 404 });
     }
 
-    // 同ルームの他メンバー（push_subscription あり）を取得
+    // 同 household の他メンバー（push_subscription あり）を取得
     const { data: members, error: membersError } = await supabase
       .from('members')
       .select('id, push_subscription')
-      .eq('room_id', record.room_id)
+      .eq('household_id', room.household_id)
       .neq('id', record.member_id)
       .not('push_subscription', 'is', null);
 

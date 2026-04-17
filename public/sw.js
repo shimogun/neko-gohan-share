@@ -6,8 +6,8 @@ self.addEventListener('push', (event) => {
     const title = data.title || 'ごはん報告';
     const options = {
       body: data.body || '',
-      icon: '/icon-192.svg',
-      badge: '/icon-192.svg',
+      icon: '/icon_cat_ogp.png',
+      badge: '/icon_cat_ogp.png',
     };
 
     event.waitUntil(self.registration.showNotification(title, options));

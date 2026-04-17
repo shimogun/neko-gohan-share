@@ -3,18 +3,19 @@
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { HISTORY_DISPLAY_COUNT } from '@/lib/constants';
-import { getMemberIdForRoom, saveRoomMember, getStoredDisplayName, saveDisplayName, formatElapsedTime } from '@/lib/utils';
+import { updateStoredMemberId, getStoredDisplayName, saveDisplayName, formatElapsedTime } from '@/lib/utils';
 import NameInputModal from '@/components/NameInputModal';
 import FeedingButton from '@/components/FeedingButton';
 import FeedingHistory from '@/components/FeedingHistory';
 import ReminderSetting from '@/components/ReminderSetting';
-import type { Room, FeedingLog, FeedingLogWithMember } from '@/types';
+import type { Room, FeedingLog, FeedingLogWithMember, StoredHousehold } from '@/types';
 
 interface RoomTabProps {
+  household: StoredHousehold;
   room: Room;
 }
 
-export default function RoomTab({ room }: RoomTabProps) {
+export default function RoomTab({ household, room }: RoomTabProps) {
   const [memberId, setMemberId] = useState<string | null>(null);
   const [memberName, setMemberName] = useState<string | null>(null);
   const [showNameModal, setShowNameModal] = useState(false);
@@ -23,6 +24,17 @@ export default function RoomTab({ room }: RoomTabProps) {
   const [feedingLogs, setFeedingLogs] = useState<FeedingLogWithMember[]>([]);
   const [lastFedByMe, setLastFedByMe] = useState<FeedingLog | null>(null);
   const [elapsedText, setElapsedText] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyInviteCode = async () => {
+    try {
+      await navigator.clipboard.writeText(household.room_code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error('[clipboard] copy error:', err);
+    }
+  };
 
   const updateElapsed = useCallback((logs: FeedingLogWithMember[]) => {
     if (logs.length > 0) {
@@ -63,7 +75,7 @@ export default function RoomTab({ room }: RoomTabProps) {
     try {
       const { data, error } = await supabase
         .from('members')
-        .insert({ room_id: room.id, display_name: displayName })
+        .insert({ household_id: household.household_id, display_name: displayName })
         .select('id')
         .single();
 
@@ -73,7 +85,7 @@ export default function RoomTab({ room }: RoomTabProps) {
         return;
       }
 
-      saveRoomMember(room.room_code, data.id);
+      updateStoredMemberId(data.id);
       setMemberId(data.id);
       setMemberName(displayName);
       await fetchLogs(data.id);
@@ -83,16 +95,15 @@ export default function RoomTab({ room }: RoomTabProps) {
     }
   };
 
-  // メンバー確認
+  // メンバー確認（household 単位）
   useEffect(() => {
     const init = async () => {
-      const storedMemberId = getMemberIdForRoom(room.room_code);
-      if (storedMemberId) {
+      if (household.member_id) {
         const { data: memberData, error: memberError } = await supabase
           .from('members')
           .select('id, display_name')
-          .eq('id', storedMemberId)
-          .eq('room_id', room.id)
+          .eq('id', household.member_id)
+          .eq('household_id', household.household_id)
           .single();
 
         if (memberData && !memberError) {
@@ -100,7 +111,7 @@ export default function RoomTab({ room }: RoomTabProps) {
           setMemberName(memberData.display_name);
           await fetchLogs(memberData.id);
         } else {
-          // member_idが無効 → 名前があれば自動登録
+          // member_id が無効 → 名前があれば自動再登録
           const savedName = getStoredDisplayName();
           if (savedName) {
             await autoRegister(savedName);
@@ -109,7 +120,7 @@ export default function RoomTab({ room }: RoomTabProps) {
           }
         }
       } else {
-        // このルームに未参加 → 名前があれば自動登録
+        // 未登録 → 名前があれば自動登録
         const savedName = getStoredDisplayName();
         if (savedName) {
           await autoRegister(savedName);
@@ -122,7 +133,7 @@ export default function RoomTab({ room }: RoomTabProps) {
 
     init();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [room.id, room.room_code]);
+  }, [household.household_id, household.member_id]);
 
   // Supabase Realtime
   useEffect(() => {
@@ -162,7 +173,7 @@ export default function RoomTab({ room }: RoomTabProps) {
     setMemberId(newMemberId);
     setMemberName(displayName);
     setShowNameModal(false);
-    saveRoomMember(room.room_code, newMemberId);
+    updateStoredMemberId(newMemberId);
     saveDisplayName(displayName);
     await fetchLogs(newMemberId);
   };
@@ -183,8 +194,7 @@ export default function RoomTab({ room }: RoomTabProps) {
     <div className="flex flex-col gap-6">
       {showNameModal && (
         <NameInputModal
-          roomId={room.id}
-          roomCode={room.room_code}
+          householdId={household.household_id}
           onComplete={handleNameComplete}
         />
       )}
@@ -195,9 +205,20 @@ export default function RoomTab({ room }: RoomTabProps) {
         </p>
       )}
 
+      <div className="flex items-center justify-center gap-2 text-xs">
+        <span className="text-neko-muted">招待コード:</span>
+        <span className="font-mono text-neko-light select-all">{household.room_code}</span>
+        <button
+          onClick={handleCopyInviteCode}
+          className="px-2 py-1 rounded-md border border-neko-light bg-neko-card/10 text-neko-light font-medium transition-all duration-100 ease-out cursor-pointer shadow-[0_2px_0_var(--color-neko-light)] active:translate-y-[2px] active:shadow-[0_0_0_var(--color-neko-light)]"
+        >
+          {copied ? '✓ コピー済' : 'コピー'}
+        </button>
+      </div>
+
       {/* 経過時間 */}
       {elapsedText && (
-        <div className="bg-neko-card/20 rounded-2xl p-4 text-center">
+        <div className="bg-neko-card/20 border border-neko-light rounded-2xl p-4 text-center">
           <p className="text-neko-muted text-xs">最後の記録から</p>
           <p className="text-neko-accent text-2xl font-bold mt-1">
             {elapsedText}

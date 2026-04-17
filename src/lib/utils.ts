@@ -1,31 +1,28 @@
-import { ROOMS_STORAGE_KEY, DISPLAY_NAME_STORAGE_KEY } from '@/lib/constants';
-import type { StoredRoom } from '@/types';
+import { HOUSEHOLD_STORAGE_KEY, DISPLAY_NAME_STORAGE_KEY } from '@/lib/constants';
+import type { StoredHousehold } from '@/types';
 
-export function getStoredRooms(): StoredRoom[] {
+export function getStoredHousehold(): StoredHousehold | null {
   try {
-    const raw = localStorage.getItem(ROOMS_STORAGE_KEY);
-    if (!raw) return [];
-    return JSON.parse(raw) as StoredRoom[];
+    const raw = localStorage.getItem(HOUSEHOLD_STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as StoredHousehold;
   } catch {
-    return [];
+    return null;
   }
 }
 
-export function saveRoomMember(roomCode: string, memberId: string): void {
-  const rooms = getStoredRooms();
-  const existing = rooms.findIndex((r) => r.room_code === roomCode);
-  if (existing >= 0) {
-    rooms[existing].member_id = memberId;
-  } else {
-    rooms.push({ room_code: roomCode, member_id: memberId });
-  }
-  localStorage.setItem(ROOMS_STORAGE_KEY, JSON.stringify(rooms));
+export function saveHousehold(data: StoredHousehold): void {
+  localStorage.setItem(HOUSEHOLD_STORAGE_KEY, JSON.stringify(data));
 }
 
-export function getMemberIdForRoom(roomCode: string): string | null {
-  const rooms = getStoredRooms();
-  const found = rooms.find((r) => r.room_code === roomCode);
-  return found?.member_id ?? null;
+export function updateStoredMemberId(memberId: string): void {
+  const current = getStoredHousehold();
+  if (!current) return;
+  saveHousehold({ ...current, member_id: memberId });
+}
+
+export function clearStoredHousehold(): void {
+  localStorage.removeItem(HOUSEHOLD_STORAGE_KEY);
 }
 
 export function getStoredDisplayName(): string | null {

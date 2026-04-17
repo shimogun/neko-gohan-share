@@ -33,7 +33,7 @@ export async function GET(request: Request) {
   // 該当時刻のリマインダーを取得
   const { data: reminders, error: remindersError } = await supabase
     .from('reminders')
-    .select('id, room_id, label, rooms(cat_name)')
+    .select('id, room_id, label, rooms(cat_name, household_id)')
     .eq('time', jstTime);
 
   if (remindersError) {
@@ -53,18 +53,24 @@ export async function GET(request: Request) {
   let totalSent = 0;
 
   for (const reminder of reminders) {
-    const roomData = reminder.rooms as unknown as { cat_name: string } | null;
+    const roomData = reminder.rooms as unknown as { cat_name: string; household_id: string } | null;
     const catName = roomData?.cat_name ?? '';
+    const householdId = roomData?.household_id;
 
-    // このルームの全メンバー（push_subscription あり）を取得
+    if (!householdId) {
+      console.error(`[check-reminders] household_id missing for reminder ${reminder.id}`);
+      continue;
+    }
+
+    // 所属 household の全メンバー（push_subscription あり）を取得
     const { data: members, error: membersError } = await supabase
       .from('members')
       .select('id, push_subscription')
-      .eq('room_id', reminder.room_id)
+      .eq('household_id', householdId)
       .not('push_subscription', 'is', null);
 
     if (membersError || !members) {
-      console.error(`[check-reminders] members fetch error for room ${reminder.room_id}:`, membersError);
+      console.error(`[check-reminders] members fetch error for household ${householdId}:`, membersError);
       continue;
     }
 

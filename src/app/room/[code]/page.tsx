@@ -3,9 +3,10 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { saveRoomMember, getMemberIdForRoom } from '@/lib/utils';
+import { getStoredHousehold, saveHousehold } from '@/lib/utils';
+import type { StoredHousehold } from '@/types';
 
-export default function RoomJoinPage() {
+export default function HouseholdJoinPage() {
   const params = useParams<{ code: string }>();
   const router = useRouter();
   const code = params.code;
@@ -15,26 +16,31 @@ export default function RoomJoinPage() {
     const join = async () => {
       try {
         const { data, error: fetchError } = await supabase
-          .from('rooms')
+          .from('households')
           .select('id, room_code')
           .eq('room_code', code)
           .single();
 
         if (fetchError || !data) {
-          console.error('[room/join] fetch error:', fetchError);
-          setError('ルームが見つかりません');
+          console.error('[household/join] fetch error:', fetchError);
+          setError('招待コードが見つかりません');
           return;
         }
 
-        // 既に保存済みでなければ追加（member_idは空 = 名前入力が必要）
-        const existing = getMemberIdForRoom(code);
-        if (!existing) {
-          saveRoomMember(code, '');
+        // 既に同じ household 登録済みなら member_id を維持、そうでなければ空で保存
+        const existing = getStoredHousehold();
+        if (existing?.household_id !== data.id) {
+          const stored: StoredHousehold = {
+            household_id: data.id,
+            room_code: data.room_code,
+            member_id: '',
+          };
+          saveHousehold(stored);
         }
 
         router.replace('/');
       } catch (err) {
-        console.error('[room/join] unexpected error:', err);
+        console.error('[household/join] unexpected error:', err);
         setError('予期しないエラーが発生しました');
       }
     };

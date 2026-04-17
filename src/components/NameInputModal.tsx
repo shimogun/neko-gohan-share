@@ -2,16 +2,15 @@
 
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { saveRoomMember, saveDisplayName } from '@/lib/utils';
+import { updateStoredMemberId, saveDisplayName } from '@/lib/utils';
 import { registerPushSubscription } from '@/lib/push';
 
 interface NameInputModalProps {
-  roomId: string;
-  roomCode: string;
+  householdId: string;
   onComplete: (memberId: string, displayName: string) => void;
 }
 
-export default function NameInputModal({ roomId, roomCode, onComplete }: NameInputModalProps) {
+export default function NameInputModal({ householdId, onComplete }: NameInputModalProps) {
   const [name, setName] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -28,7 +27,7 @@ export default function NameInputModal({ roomId, roomCode, onComplete }: NameInp
     try {
       const { data, error: insertError } = await supabase
         .from('members')
-        .insert({ room_id: roomId, display_name: name.trim() })
+        .insert({ household_id: householdId, display_name: name.trim() })
         .select('id')
         .single();
 
@@ -38,7 +37,7 @@ export default function NameInputModal({ roomId, roomCode, onComplete }: NameInp
         return;
       }
 
-      saveRoomMember(roomCode, data.id);
+      updateStoredMemberId(data.id);
       saveDisplayName(name.trim());
 
       registerPushSubscription(data.id).catch((err) => {
@@ -56,7 +55,7 @@ export default function NameInputModal({ roomId, roomCode, onComplete }: NameInp
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-      <div className="bg-neko-bg border border-neko-muted/30 rounded-2xl p-6 w-full max-w-xs mx-4 flex flex-col gap-4">
+      <div className="bg-neko-bg border border-neko-light rounded-2xl p-6 w-full max-w-xs mx-4 flex flex-col gap-4">
         <h2 className="text-lg font-semibold text-neko-accent text-center">
           あなたの名前は？
         </h2>
@@ -69,7 +68,7 @@ export default function NameInputModal({ roomId, roomCode, onComplete }: NameInp
             if (e.key === 'Enter') handleSubmit();
           }}
           autoFocus
-          className="w-full rounded-xl bg-neko-bg border border-neko-muted/30 px-4 py-3 text-neko-light placeholder:text-neko-muted/60 focus:outline-none focus:border-neko-accent min-h-[44px]"
+          className="w-full rounded-xl bg-neko-bg border border-neko-light px-4 py-3 text-neko-light placeholder:text-neko-muted/60 focus:outline-none focus:border-neko-accent min-h-[44px]"
         />
         {error && (
           <p className="text-red-400 text-sm text-center">{error}</p>
@@ -77,7 +76,7 @@ export default function NameInputModal({ roomId, roomCode, onComplete }: NameInp
         <button
           onClick={handleSubmit}
           disabled={isSubmitting}
-          className="w-full rounded-xl bg-neko-card px-4 py-3 font-semibold text-neko-bg hover:bg-neko-accent transition-colors disabled:opacity-50 min-h-[44px] cursor-pointer"
+          className="w-full rounded-xl bg-neko-card px-4 py-3 font-semibold text-neko-light border border-neko-light hover:bg-neko-accent transition-all duration-100 ease-out disabled:opacity-50 min-h-[44px] cursor-pointer shadow-[0_3px_0_var(--color-neko-light)] active:translate-y-[3px] active:shadow-[0_0_0_var(--color-neko-light)]"
         >
           {isSubmitting ? '登録中...' : 'OK'}
         </button>

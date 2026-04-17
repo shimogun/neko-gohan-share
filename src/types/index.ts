@@ -1,13 +1,19 @@
+export interface Household {
+  id: string;
+  room_code: string; // 招待コード
+  created_at: string;
+}
+
 export interface Room {
   id: string;
-  room_code: string;
+  household_id: string;
   cat_name: string;
   created_at: string;
 }
 
 export interface Member {
   id: string;
-  room_id: string;
+  household_id: string;
   display_name: string;
   push_subscription: PushSubscriptionJSON | null;
   created_at: string;
@@ -33,7 +39,9 @@ export interface PushSubscriptionJSON {
   };
 }
 
-export interface StoredRoom {
-  room_code: string;
-  member_id: string;
+// localStorage に保存する household 情報（1ユーザー=1household）
+export interface StoredHousehold {
+  household_id: string;
+  room_code: string; // 招待コード
+  member_id: string; // 名前入力前は空文字
 }

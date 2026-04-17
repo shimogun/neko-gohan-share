@@ -32,7 +32,6 @@ export default function FeedingButton({ roomId, memberId, catName, lastFedByMe, 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [note, setNote] = useState('');
   const [showCooldownWarning, setShowCooldownWarning] = useState(false);
-  const [showBounce, setShowBounce] = useState(false);
 
   const handleFeed = async () => {
     if (lastFedByMe) {
@@ -62,10 +61,6 @@ export default function FeedingButton({ roomId, memberId, catName, lastFedByMe, 
         return;
       }
 
-      // 猫の絵文字バウンスアニメーション
-      setShowBounce(true);
-      setTimeout(() => setShowBounce(false), 800);
-
       onFed(data as FeedingLog);
       setNote('');
     } catch (err) {
@@ -77,24 +72,17 @@ export default function FeedingButton({ roomId, memberId, catName, lastFedByMe, 
 
   return (
     <div className="flex flex-col gap-3 items-center">
-      {/* バウンスする猫の絵文字 */}
-      <span
-        className={`text-4xl transition-transform ${showBounce ? 'animate-[bounce-cat_0.8s_ease]' : ''}`}
-      >
-        🐱
-      </span>
-
       <input
         type="text"
         placeholder="メモ（任意）"
         value={note}
         onChange={(e) => setNote(e.target.value)}
-        className="w-full rounded-xl bg-neko-bg border border-neko-muted/30 px-4 py-3 text-neko-light placeholder:text-neko-muted/60 focus:outline-none focus:border-neko-accent min-h-[44px] text-sm"
+        className="w-full rounded-xl bg-neko-bg border border-neko-light px-4 py-3 text-neko-light placeholder:text-neko-muted/60 focus:outline-none focus:border-neko-accent min-h-[44px] text-sm"
       />
       <button
         onClick={handleFeed}
         disabled={isSubmitting}
-        className="w-full rounded-xl bg-neko-card px-4 py-4 font-bold text-neko-bg text-lg hover:bg-neko-accent active:scale-95 transition-all disabled:opacity-50 min-h-[44px] cursor-pointer"
+        className="min-w-[184px] h-12 px-6 mt-2 mb-4 flex items-center justify-center text-lg font-extrabold tracking-[2px] text-white bg-neko-card border-2 border-neko-accent rounded-xl shadow-[0_8px_0_var(--color-neko-accent)] [transform:skew(-10deg)] [filter:drop-shadow(0_6px_8px_rgba(107,125,92,0.3))] transition-all duration-100 ease-out active:tracking-normal active:[transform:skew(-10deg)_translateY(8px)] active:shadow-[0_0_0_rgba(107,125,92,0)] disabled:opacity-50 cursor-pointer"
       >
         {isSubmitting ? '記録中...' : getButtonLabel(catName)}
       </button>

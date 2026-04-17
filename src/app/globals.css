@@ -1,19 +1,20 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-neko-bg: #1A1C1A;
-  --color-neko-card: #7A9E6E;
-  --color-neko-accent: #A8C49A;
-  --color-neko-light: #EAF0E8;
-  --color-neko-muted: #B8C8B0;
+  --color-neko-bg: #F0EAE0;
+  --color-neko-card: #8A9A7B;
+  --color-neko-accent: #6B7D5C;
+  --color-neko-light: #3A3A3C;
+  --color-neko-muted: #7A7A78;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-zen-maru);
 }
 
 body {
   background: var(--color-neko-bg);
   color: var(--color-neko-light);
-  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+  font-family: var(--font-display), var(--font-sans), 'Nunito', sans-serif;
 }
 
 .scrollbar-hide {
@@ -22,12 +23,4 @@ body {
 }
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
-}
-
-@keyframes bounce-cat {
-  0%, 100% { transform: translateY(0) scale(1); }
-  20% { transform: translateY(-24px) scale(1.2); }
-  40% { transform: translateY(0) scale(0.95); }
-  60% { transform: translateY(-12px) scale(1.1); }
-  80% { transform: translateY(0) scale(0.98); }
 }

@@ -2,23 +2,35 @@
 
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import type { Room } from '@/types';
+import type { Household, Room } from '@/types';
 
 interface AddRoomModalProps {
+  mode: 'initial' | 'add-item';
+  householdId?: string; // mode === 'add-item' のとき必須
   inline?: boolean;
   onClose?: () => void;
-  onRoomCreated: (room: Room) => void;
-  onRoomJoined: (room: Room, memberId: string) => void;
+  onHouseholdCreated?: (household: Household, firstRoom: Room) => void;
+  onHouseholdJoined?: (household: Household) => void;
+  onRoomAdded?: (room: Room) => void;
 }
 
-export default function AddRoomModal({ inline, onClose, onRoomCreated, onRoomJoined }: AddRoomModalProps) {
+export default function AddRoomModal({
+  mode,
+  householdId,
+  inline,
+  onClose,
+  onHouseholdCreated,
+  onHouseholdJoined,
+  onRoomAdded,
+}: AddRoomModalProps) {
   const [catName, setCatName] = useState('');
-  const [roomCode, setRoomCode] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
   const [isCreating, setIsCreating] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
   const [error, setError] = useState('');
 
-  const handleCreateRoom = async () => {
+  // 初回: household 作成 + 最初の項目作成
+  const handleCreateHousehold = async () => {
     if (!catName.trim()) {
       setError('名前を入力してください');
       return;
@@ -28,32 +40,81 @@ export default function AddRoomModal({ inline, onClose, onRoomCreated, onRoomJoi
     setError('');
 
     try {
-      const newRoomCode = crypto.randomUUID().slice(0, 8);
+      const newCode = crypto.randomUUID().slice(0, 8);
 
-      const { data, error: insertError } = await supabase
-        .from('rooms')
-        .insert({ room_code: newRoomCode, cat_name: catName.trim() })
+      const { data: household, error: householdError } = await supabase
+        .from('households')
+        .insert({ room_code: newCode })
         .select('*')
         .single();
 
-      if (insertError || !data) {
-        console.error('[rooms] insert error:', insertError);
+      if (householdError || !household) {
+        console.error('[households] insert error:', householdError);
         setError('ルームの作成に失敗しました');
         return;
       }
 
-      onRoomCreated(data as Room);
+      const { data: room, error: roomError } = await supabase
+        .from('rooms')
+        .insert({ household_id: household.id, cat_name: catName.trim() })
+        .select('*')
+        .single();
+
+      if (roomError || !room) {
+        console.error('[rooms] insert error:', roomError);
+        setError('項目の作成に失敗しました');
+        return;
+      }
+
+      onHouseholdCreated?.(household as Household, room as Room);
     } catch (err) {
-      console.error('[rooms] unexpected error:', err);
+      console.error('[create] unexpected error:', err);
       setError('予期しないエラーが発生しました');
     } finally {
       setIsCreating(false);
     }
   };
 
-  const handleJoinRoom = async () => {
-    if (!roomCode.trim()) {
-      setError('ルームコードを入力してください');
+  // 既存 household に項目追加
+  const handleAddItem = async () => {
+    if (!catName.trim()) {
+      setError('名前を入力してください');
+      return;
+    }
+    if (!householdId) {
+      setError('householdが不明です');
+      return;
+    }
+
+    setIsCreating(true);
+    setError('');
+
+    try {
+      const { data: room, error: roomError } = await supabase
+        .from('rooms')
+        .insert({ household_id: householdId, cat_name: catName.trim() })
+        .select('*')
+        .single();
+
+      if (roomError || !room) {
+        console.error('[rooms] insert error:', roomError);
+        setError('項目の作成に失敗しました');
+        return;
+      }
+
+      onRoomAdded?.(room as Room);
+    } catch (err) {
+      console.error('[add-item] unexpected error:', err);
+      setError('予期しないエラーが発生しました');
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  // 招待コードで household に参加
+  const handleJoinHousehold = async () => {
+    if (!inviteCode.trim()) {
+      setError('招待コードを入力してください');
       return;
     }
 
@@ -61,27 +122,30 @@ export default function AddRoomModal({ inline, onClose, onRoomCreated, onRoomJoi
     setError('');
 
     try {
-      const { data, error: selectError } = await supabase
-        .from('rooms')
+      const { data: household, error: selectError } = await supabase
+        .from('households')
         .select('*')
-        .eq('room_code', roomCode.trim())
+        .eq('room_code', inviteCode.trim())
         .single();
 
-      if (selectError || !data) {
-        console.error('[rooms] select error:', selectError);
-        setError('ルームが見つかりません');
+      if (selectError || !household) {
+        console.error('[households] select error:', selectError);
+        setError('招待コードが見つかりません');
         return;
       }
 
-      // 参加時はmember_idはまだない（RoomTab内のNameInputModalで登録）
-      onRoomJoined(data as Room, '');
+      onHouseholdJoined?.(household as Household);
     } catch (err) {
-      console.error('[rooms] unexpected error:', err);
+      console.error('[join] unexpected error:', err);
       setError('予期しないエラーが発生しました');
     } finally {
       setIsJoining(false);
     }
   };
+
+  const createTitle = mode === 'initial' ? 'ルームを作成' : 'お世話項目を追加';
+  const createButtonLabel = mode === 'initial' ? '作成する' : '追加する';
+  const handleCreate = mode === 'initial' ? handleCreateHousehold : handleAddItem;
 
   const content = (
     <div className="flex flex-col gap-6 w-full max-w-sm">
@@ -89,58 +153,62 @@ export default function AddRoomModal({ inline, onClose, onRoomCreated, onRoomJoi
         <p className="text-red-400 text-sm text-center">{error}</p>
       )}
 
-      {/* ルーム作成 */}
-      <div className="bg-neko-card/20 rounded-2xl p-6 flex flex-col gap-4">
+      {/* 作成または追加 */}
+      <div className="bg-neko-card/20 border border-neko-light rounded-2xl p-6 flex flex-col gap-4">
         <h2 className="text-lg font-semibold text-neko-accent">
-          ルームを作成
+          {createTitle}
         </h2>
         <input
           type="text"
           placeholder="項目名（ごはん、おくすり等）"
           value={catName}
           onChange={(e) => setCatName(e.target.value)}
-          className="w-full rounded-xl bg-neko-bg border border-neko-muted/30 px-4 py-3 text-neko-light placeholder:text-neko-muted/60 focus:outline-none focus:border-neko-accent min-h-[44px]"
+          className="w-full rounded-xl bg-neko-bg border border-neko-light px-4 py-3 text-neko-light placeholder:text-neko-muted/60 focus:outline-none focus:border-neko-accent min-h-[44px]"
         />
         <button
-          onClick={handleCreateRoom}
+          onClick={handleCreate}
           disabled={isCreating}
-          className="w-full rounded-xl bg-neko-card px-4 py-3 font-semibold text-neko-bg hover:bg-neko-accent transition-colors disabled:opacity-50 min-h-[44px] cursor-pointer"
+          className="w-full rounded-xl bg-neko-card px-4 py-3 font-semibold text-neko-light border border-neko-light hover:bg-neko-accent transition-all duration-100 ease-out disabled:opacity-50 min-h-[44px] cursor-pointer shadow-[0_3px_0_var(--color-neko-light)] active:translate-y-[3px] active:shadow-[0_0_0_var(--color-neko-light)]"
         >
-          {isCreating ? '作成中...' : '作成する'}
+          {isCreating ? '作成中...' : createButtonLabel}
         </button>
       </div>
 
-      {/* 区切り線 */}
-      <div className="flex items-center gap-4">
-        <div className="flex-1 h-px bg-neko-muted/30" />
-        <span className="text-neko-muted text-sm">または</span>
-        <div className="flex-1 h-px bg-neko-muted/30" />
-      </div>
+      {/* 初回のみ: 招待コードで参加 */}
+      {mode === 'initial' && (
+        <>
+          {/* 区切り線 */}
+          <div className="flex items-center gap-4">
+            <div className="flex-1 h-px bg-neko-muted/30" />
+            <span className="text-neko-muted text-sm">または</span>
+            <div className="flex-1 h-px bg-neko-muted/30" />
+          </div>
 
-      {/* ルーム参加 */}
-      <div className="bg-neko-card/20 rounded-2xl p-6 flex flex-col gap-4">
-        <h2 className="text-lg font-semibold text-neko-accent">
-          ルームに参加
-        </h2>
-        <input
-          type="text"
-          placeholder="ルームコード"
-          value={roomCode}
-          onChange={(e) => setRoomCode(e.target.value)}
-          className="w-full rounded-xl bg-neko-bg border border-neko-muted/30 px-4 py-3 text-neko-light placeholder:text-neko-muted/60 focus:outline-none focus:border-neko-accent min-h-[44px]"
-        />
-        <button
-          onClick={handleJoinRoom}
-          disabled={isJoining}
-          className="w-full rounded-xl bg-neko-card px-4 py-3 font-semibold text-neko-bg hover:bg-neko-accent transition-colors disabled:opacity-50 min-h-[44px] cursor-pointer"
-        >
-          {isJoining ? '参加中...' : '参加する'}
-        </button>
-      </div>
+          <div className="bg-neko-card/20 border border-neko-light rounded-2xl p-6 flex flex-col gap-4">
+            <h2 className="text-lg font-semibold text-neko-accent">
+              ルームに参加
+            </h2>
+            <input
+              type="text"
+              placeholder="招待コード"
+              value={inviteCode}
+              onChange={(e) => setInviteCode(e.target.value)}
+              className="w-full rounded-xl bg-neko-bg border border-neko-light px-4 py-3 text-neko-light placeholder:text-neko-muted/60 focus:outline-none focus:border-neko-accent min-h-[44px]"
+            />
+            <button
+              onClick={handleJoinHousehold}
+              disabled={isJoining}
+              className="w-full rounded-xl bg-neko-card px-4 py-3 font-semibold text-neko-light border border-neko-light hover:bg-neko-accent transition-all duration-100 ease-out disabled:opacity-50 min-h-[44px] cursor-pointer shadow-[0_3px_0_var(--color-neko-light)] active:translate-y-[3px] active:shadow-[0_0_0_var(--color-neko-light)]"
+            >
+              {isJoining ? '参加中...' : '参加する'}
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 
-  // inline表示（初回、ルーム0件時）
+  // inline表示（初回、household 未登録時）
   if (inline) {
     return content;
   }
@@ -148,7 +216,7 @@ export default function AddRoomModal({ inline, onClose, onRoomCreated, onRoomJoi
   // モーダル表示（+ボタンから開く）
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
-      <div className="bg-neko-bg border border-neko-muted/30 rounded-2xl p-6 w-full max-w-sm relative">
+      <div className="bg-neko-bg border border-neko-light rounded-2xl p-6 w-full max-w-sm relative">
         <button
           onClick={onClose}
           className="absolute top-4 right-4 text-neko-muted hover:text-neko-light transition-colors text-xl cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center"

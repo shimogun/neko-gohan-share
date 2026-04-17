@@ -23,7 +23,7 @@ export default function FeedingHistory({ logs }: FeedingHistoryProps) {
         {logs.map((log) => (
           <li
             key={log.id}
-            className="bg-neko-card/10 rounded-xl px-4 py-3 flex flex-col gap-1"
+            className="bg-neko-card/10 border border-neko-light rounded-xl px-4 py-3 flex flex-col gap-1"
           >
             <div className="flex items-center justify-between">
               <span className="text-neko-light text-sm font-medium">
