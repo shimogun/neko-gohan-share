@@ -18,7 +18,6 @@ export default function FeedingButton({ roomId, memberId, catName, lastFedByMe, 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [note, setNote] = useState('');
   const [showCooldownWarning, setShowCooldownWarning] = useState(false);
-  const [debugInfo, setDebugInfo] = useState<string | null>(null);
 
   const handleFeed = async () => {
     if (lastFedByMe) {
@@ -51,19 +50,14 @@ export default function FeedingButton({ roomId, memberId, catName, lastFedByMe, 
       onFed(data as FeedingLog);
       setNote('');
 
-      setDebugInfo('通信中…');
       fetch('/api/notify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ log_id: data.id }),
-      })
-        .then(async (res) => {
-          const text = await res.text();
-          setDebugInfo(`[${res.status}] ${text}`);
-        })
-        .catch((err) => {
-          setDebugInfo(`ERR: ${String(err)}`);
-        });
+        keepalive: true,
+      }).catch((err) => {
+        console.error('[notify] request failed:', err);
+      });
     } catch (err) {
       console.error('[feeding_logs] unexpected error:', err);
     } finally {
@@ -91,19 +85,6 @@ export default function FeedingButton({ roomId, memberId, catName, lastFedByMe, 
         <p className="text-red-400 text-sm text-center">
           まだ5分経っていません。連続報告はもう少し待ってください。
         </p>
-      )}
-      {debugInfo && (
-        <div className="w-full bg-black/40 border border-neko-light rounded-lg p-2">
-          <p className="text-[10px] text-neko-light break-all whitespace-pre-wrap font-mono">
-            {debugInfo}
-          </p>
-          <button
-            onClick={() => setDebugInfo(null)}
-            className="mt-1 text-[10px] text-neko-muted underline"
-          >
-            閉じる
-          </button>
-        </div>
       )}
     </div>
   );

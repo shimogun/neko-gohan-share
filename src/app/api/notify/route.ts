@@ -31,7 +31,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'log_id required' }, { status: 400 });
   }
 
-  console.log('[notify] request log_id=', logId);
   const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
   const { data: log, error: logError } = await supabase
@@ -73,10 +72,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'members fetch error' }, { status: 500 });
   }
 
-  console.log(
-    `[notify] household=${roomData.household_id} reporter=${log.member_id} targets=${members?.length ?? 0}`
-  );
-
   webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
 
   const actionLabel = getActionLabel(roomData.cat_name);
@@ -89,38 +84,23 @@ export async function POST(request: Request) {
 
   let sent = 0;
   const staleMemberIds: string[] = [];
-  const perMember: Array<{ id: string; endpoint_host: string | null; status: number | 'ok' | 'error'; body?: string }> = [];
 
   await Promise.allSettled(
     (members ?? []).map(async (member) => {
       const sub = member.push_subscription as PushSubscription | null;
-      if (!sub?.endpoint) {
-        perMember.push({ id: member.id, endpoint_host: null, status: 'error', body: 'no endpoint' });
-        return;
-      }
-      const host = (() => {
-        try {
-          return new URL(sub.endpoint).host;
-        } catch {
-          return null;
-        }
-      })();
+      if (!sub?.endpoint) return;
 
       try {
         await webpush.sendNotification(sub, payload);
         sent++;
-        perMember.push({ id: member.id, endpoint_host: host, status: 'ok' });
-        console.log(`[notify] sent to member ${member.id}`);
       } catch (err) {
         const wpErr = err as WebPushError;
         const status = wpErr.statusCode;
-        perMember.push({ id: member.id, endpoint_host: host, status: status ?? 'error', body: wpErr.body });
         if (status === 404 || status === 410) {
           staleMemberIds.push(member.id);
-          console.warn(`[notify] stale sub for member ${member.id} (status=${status})`);
         } else {
           console.error(
-            `[notify] push failed for member ${member.id} status=${status} body=${wpErr.body} err=`,
+            `[notify] push failed for member ${member.id} status=${status} body=${wpErr.body}`,
             err
           );
         }
@@ -138,11 +118,5 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json({
-    sent,
-    stale: staleMemberIds.length,
-    reporter: log.member_id,
-    targets: members?.length ?? 0,
-    perMember,
-  });
+  return NextResponse.json({ sent, stale: staleMemberIds.length });
 }
