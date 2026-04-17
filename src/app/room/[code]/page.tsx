@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { getStoredHousehold, saveHousehold } from '@/lib/utils';
+import { getActiveHousehold, addHousehold } from '@/lib/utils';
 import type { StoredHousehold } from '@/types';
 
 export default function HouseholdJoinPage() {
@@ -27,16 +28,13 @@ export default function HouseholdJoinPage() {
           return;
         }
 
-        // 既に同じ household 登録済みなら member_id を維持、そうでなければ空で保存
-        const existing = getStoredHousehold();
-        if (existing?.household_id !== data.id) {
-          const stored: StoredHousehold = {
-            household_id: data.id,
-            room_code: data.room_code,
-            member_id: '',
-          };
-          saveHousehold(stored);
-        }
+        const existing = getActiveHousehold();
+        const stored: StoredHousehold = {
+          household_id: data.id,
+          room_code: data.room_code,
+          member_id: existing?.household_id === data.id ? (existing?.member_id ?? '') : '',
+        };
+        addHousehold(stored);
 
         router.replace('/');
       } catch (err) {
@@ -52,9 +50,9 @@ export default function HouseholdJoinPage() {
     return (
       <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4">
         <p className="text-red-400">{error}</p>
-        <a href="/" className="text-neko-accent underline">
+        <Link href="/" className="text-neko-accent underline">
           トップに戻る
-        </a>
+        </Link>
       </main>
     );
   }

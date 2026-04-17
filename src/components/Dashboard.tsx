@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
-import { getStoredHousehold, saveHousehold } from '@/lib/utils';
+import { getActiveHousehold, addHousehold } from '@/lib/utils';
 import RoomTab from '@/components/RoomTab';
 import AddRoomModal from '@/components/AddRoomModal';
 import type { Household, Room, StoredHousehold } from '@/types';
@@ -14,80 +14,61 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
 
-  useEffect(() => {
-    const init = async () => {
-      const stored = getStoredHousehold();
-      if (!stored) {
-        setLoading(false);
+  const loadForHousehold = useCallback(async (stored: StoredHousehold) => {
+    setLoading(true);
+    setHousehold(stored);
+    try {
+      const { data, error } = await supabase
+        .from('rooms')
+        .select('*')
+        .eq('household_id', stored.household_id)
+        .order('created_at', { ascending: true });
+
+      if (error) {
+        console.error('[dashboard] rooms fetch error:', error);
+        setRooms([]);
         return;
       }
-
-      setHousehold(stored);
-
-      try {
-        const { data, error } = await supabase
-          .from('rooms')
-          .select('*')
-          .eq('household_id', stored.household_id)
-          .order('created_at', { ascending: true });
-
-        if (error) {
-          console.error('[dashboard] rooms fetch error:', error);
-          setLoading(false);
-          return;
-        }
-
-        setRooms((data ?? []) as Room[]);
-      } catch (err) {
-        console.error('[dashboard] unexpected error:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    init();
+      setRooms((data ?? []) as Room[]);
+      setActiveIndex(0);
+    } catch (err) {
+      console.error('[dashboard] unexpected error:', err);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  // 初回作成: household + 最初の項目
+  useEffect(() => {
+    const stored = getActiveHousehold();
+    if (!stored) {
+      setLoading(false);
+      return;
+    }
+    loadForHousehold(stored);
+  }, [loadForHousehold]);
+
   const handleHouseholdCreated = (newHousehold: Household, firstRoom: Room) => {
     const stored: StoredHousehold = {
       household_id: newHousehold.id,
       room_code: newHousehold.room_code,
       member_id: '',
     };
-    saveHousehold(stored);
+    addHousehold(stored);
     setHousehold(stored);
     setRooms([firstRoom]);
     setActiveIndex(0);
   };
 
-  // 招待コードで household 参加
   const handleHouseholdJoined = async (joinedHousehold: Household) => {
     const stored: StoredHousehold = {
       household_id: joinedHousehold.id,
       room_code: joinedHousehold.room_code,
       member_id: '',
     };
-    saveHousehold(stored);
-    setHousehold(stored);
-
-    // 参加先 household の全項目を取得
-    const { data, error } = await supabase
-      .from('rooms')
-      .select('*')
-      .eq('household_id', joinedHousehold.id)
-      .order('created_at', { ascending: true });
-
-    if (error) {
-      console.error('[dashboard] rooms fetch after join error:', error);
-      return;
-    }
-
-    setRooms((data ?? []) as Room[]);
-    setActiveIndex(0);
+    addHousehold(stored);
+    await loadForHousehold(stored);
   };
 
-  // 既存 household への項目追加
   const handleRoomAdded = (room: Room) => {
     setRooms((prev) => [...prev, room]);
     setActiveIndex(rooms.length);
@@ -102,7 +83,6 @@ export default function Dashboard() {
     );
   }
 
-  // household 未登録 → 初回画面
   if (!household) {
     return (
       <AddRoomModal
@@ -116,7 +96,6 @@ export default function Dashboard() {
 
   return (
     <div className="w-full max-w-sm flex flex-col gap-4">
-      {/* タブバー */}
       <div className="flex items-center gap-1 overflow-x-auto pb-1">
         {rooms.map((room, i) => (
           <button
@@ -139,16 +118,14 @@ export default function Dashboard() {
         </button>
       </div>
 
-      {/* アクティブタブの内容 */}
       {rooms[activeIndex] && (
         <RoomTab
-          key={rooms[activeIndex].id}
+          key={`${household.household_id}-${rooms[activeIndex].id}`}
           household={household}
           room={rooms[activeIndex]}
         />
       )}
 
-      {/* 項目追加モーダル */}
       {showAddModal && (
         <AddRoomModal
           mode="add-item"
