@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import Dashboard from '@/components/Dashboard';
 import HouseholdSwitcher from '@/components/HouseholdSwitcher';
 import {
@@ -12,9 +12,16 @@ import {
 import type { Household, Room, StoredHousehold, StoredHouseholdList } from '@/types';
 
 export default function Home() {
-  const [list, setList] = useState<StoredHouseholdList | null>(() => getHouseholdList());
+  const [list, setList] = useState<StoredHouseholdList | null>(null);
 
   const refresh = useCallback(() => {
+    setList(getHouseholdList());
+  }, []);
+
+  useEffect(() => {
+    // localStorage はクライアントでのみ利用可能。
+    // SSR とクライアント初回描画を一致させるためマウント後に読む。
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setList(getHouseholdList());
   }, []);
 
